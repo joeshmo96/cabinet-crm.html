@@ -3,36 +3,1549 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Test</title>
+    <title>Cabinet CRM</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
     <script src="https://unpkg.com/htm@3/dist/htm.umd.js"></script>
+    <style>.spin{animation:spin 1s linear infinite}@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
 </head>
 <body>
 <div id="root"></div>
 <script>
-const html = htm.bind(React.createElement);
+// ============================================================================
+// CONFIG - Add your Supabase credentials here
+// ============================================================================
+var SUPABASE_URL = '';
+var SUPABASE_ANON_KEY = '';
 
-function App() {
-    const [count, setCount] = React.useState(0);
+// ============================================================================
+// SETUP
+// ============================================================================
+var html = htm.bind(React.createElement);
+var useState = React.useState;
+var useEffect = React.useEffect;
+var useReducer = React.useReducer;
+var useContext = React.useContext;
+var createContext = React.createContext;
+var useCallback = React.useCallback;
+var useMemo = React.useMemo;
+
+// ============================================================================
+// ICONS
+// ============================================================================
+function Icon(props) {
+    return html`<svg class=${props.className || "w-5 h-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d=${props.d}/></svg>`;
+}
+
+var Icons = {
+    Search: function(p) { return html`<${Icon} ...${p} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>`; },
+    Plus: function(p) { return html`<${Icon} ...${p} d="M12 5v14m-7-7h14"/>`; },
+    Phone: function(p) { return html`<${Icon} ...${p} d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>`; },
+    Mail: function(p) { return html`<${Icon} ...${p} d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zm16 2l-8 5-8-5"/>`; },
+    Building: function(p) { return html`<${Icon} ...${p} d="M3 21h18M9 8h1m-1 4h1m4-4h1m-1 4h1M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"/>`; },
+    Users: function(p) { return html`<${Icon} ...${p} d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m22-4v2m-7-7a4 4 0 11-8 0 4 4 0 018 0zm8 0a3 3 0 11-6 0 3 3 0 016 0z"/>`; },
+    Dollar: function(p) { return html`<${Icon} ...${p} d="M12 1v22m5-18H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>`; },
+    ChevronRight: function(p) { return html`<${Icon} ...${p} d="M9 18l6-6-6-6"/>`; },
+    Edit: function(p) { return html`<${Icon} ...${p} d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>`; },
+    Trash: function(p) { return html`<${Icon} ...${p} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>`; },
+    X: function(p) { return html`<${Icon} ...${p} d="M18 6L6 18M6 6l12 12"/>`; },
+    Save: function(p) { return html`<${Icon} ...${p} d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2zm-7-10a3 3 0 100 6 3 3 0 000-6zM14 3v4h4"/>`; },
+    Download: function(p) { return html`<${Icon} ...${p} d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4m4-5l5 5 5-5m-5 5V3"/>`; },
+    BarChart: function(p) { return html`<${Icon} ...${p} d="M12 20V10m6 10V4M6 20v-4"/>`; },
+    Clock: function(p) { return html`<${Icon} ...${p} d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/>`; },
+    Check: function(p) { return html`<${Icon} ...${p} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>`; },
+    Alert: function(p) { return html`<${Icon} ...${p} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>`; },
+    Settings: function(p) { return html`<${Icon} ...${p} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z"/>`; },
+    Cloud: function(p) { return html`<${Icon} ...${p} d="M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"/>`; },
+    CloudOff: function(p) { return html`<${Icon} ...${p} d="M22.61 16.95A5 5 0 0018 10h-1.26a8 8 0 00-7.05-6M5 5a8 8 0 004 15h9a5 5 0 001.7-.3M1 1l22 22"/>`; },
+    Refresh: function(p) { return html`<${Icon} ...${p} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>`; }
+};
+
+// ============================================================================
+// CONSTANTS
+// ============================================================================
+var STAGES = [
+    { id: 'lead', label: 'New Lead', color: 'bg-slate-100 border-slate-300' },
+    { id: 'quoted', label: 'Quote Sent', color: 'bg-blue-100 border-blue-300' },
+    { id: 'negotiating', label: 'Negotiating', color: 'bg-yellow-100 border-yellow-300' },
+    { id: 'won', label: 'Won', color: 'bg-green-100 border-green-300' },
+    { id: 'lost', label: 'Lost', color: 'bg-red-100 border-red-300' }
+];
+
+var ACTIVITY_TYPES = [
+    { id: 'call', label: 'Phone Call', icon: Icons.Phone },
+    { id: 'email', label: 'Email', icon: Icons.Mail },
+    { id: 'meeting', label: 'Meeting', icon: Icons.Users },
+    { id: 'followup', label: 'Follow-up', icon: Icons.Clock },
+    { id: 'note', label: 'Note', icon: Icons.Edit }
+];
+
+function generateId() {
+    return Date.now().toString() + '-' + Math.random().toString(36).substr(2, 9);
+}
+
+// ============================================================================
+// SUPABASE CLIENT
+// ============================================================================
+function createSupabaseClient(url, key) {
+    if (!url || !key) return null;
+    
+    var headers = {
+        'apikey': key,
+        'Authorization': 'Bearer ' + key,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+    };
+    
+    function handleResponse(response) {
+        return response.text().then(function(text) {
+            if (!response.ok) throw new Error('Database error');
+            return text ? JSON.parse(text) : null;
+        });
+    }
+    
+    return {
+        from: function(table) {
+            return {
+                select: function() {
+                    return fetch(url + '/rest/v1/' + table + '?select=*&order=created_at.desc', { headers: headers })
+                        .then(handleResponse);
+                },
+                insert: function(data) {
+                    return fetch(url + '/rest/v1/' + table, { method: 'POST', headers: headers, body: JSON.stringify(data) })
+                        .then(handleResponse);
+                },
+                update: function(id, data) {
+                    return fetch(url + '/rest/v1/' + table + '?id=eq.' + id, { method: 'PATCH', headers: headers, body: JSON.stringify(data) })
+                        .then(handleResponse);
+                },
+                del: function(id) {
+                    return fetch(url + '/rest/v1/' + table + '?id=eq.' + id, { method: 'DELETE', headers: headers })
+                        .then(handleResponse);
+                }
+            };
+        }
+    };
+}
+
+// ============================================================================
+// DATA LAYER
+// ============================================================================
+function createDataLayer(supabase) {
+    var isCloud = !!supabase;
+    var STORAGE_KEY = 'cabinet-crm-data';
+    
+    function getLocalData() {
+        try {
+            var data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : { companies: [], contacts: [], deals: [], activities: [] };
+        } catch (e) {
+            return { companies: [], contacts: [], deals: [], activities: [] };
+        }
+    }
+    
+    function setLocalData(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    
+    function arrayToMap(arr) {
+        var map = {};
+        (arr || []).forEach(function(item) {
+            map[item.id] = item;
+        });
+        return map;
+    }
+    
+    function mapToArray(obj) {
+        return Object.values(obj || {});
+    }
+    
+    return {
+        isCloud: isCloud,
+        
+        loadAll: function() {
+            if (!isCloud) {
+                var data = getLocalData();
+                return Promise.resolve({
+                    companies: arrayToMap(data.companies),
+                    contacts: arrayToMap(data.contacts),
+                    deals: arrayToMap(data.deals),
+                    activities: arrayToMap(data.activities)
+                });
+            }
+            
+            return Promise.all([
+                supabase.from('companies').select(),
+                supabase.from('contacts').select(),
+                supabase.from('deals').select(),
+                supabase.from('activities').select()
+            ]).then(function(results) {
+                return {
+                    companies: arrayToMap(results[0]),
+                    contacts: arrayToMap(results[1]),
+                    deals: arrayToMap(results[2]),
+                    activities: arrayToMap(results[3])
+                };
+            });
+        },
+        
+        saveLocal: function(state) {
+            setLocalData({
+                companies: mapToArray(state.companies),
+                contacts: mapToArray(state.contacts),
+                deals: mapToArray(state.deals),
+                activities: mapToArray(state.activities)
+            });
+        },
+        
+        companies: {
+            create: function(data) {
+                if (!isCloud) return Promise.resolve(data);
+                return supabase.from('companies').insert(data).then(function(r) { return r && r[0]; });
+            },
+            update: function(id, data) {
+                if (!isCloud) return Promise.resolve(Object.assign({ id: id }, data));
+                return supabase.from('companies').update(id, data).then(function(r) { return r && r[0]; });
+            },
+            del: function(id) {
+                if (!isCloud) return Promise.resolve();
+                return supabase.from('companies').del(id);
+            }
+        },
+        
+        contacts: {
+            create: function(data) {
+                if (!isCloud) return Promise.resolve(data);
+                return supabase.from('contacts').insert(data).then(function(r) { return r && r[0]; });
+            },
+            update: function(id, data) {
+                if (!isCloud) return Promise.resolve(Object.assign({ id: id }, data));
+                return supabase.from('contacts').update(id, data).then(function(r) { return r && r[0]; });
+            },
+            del: function(id) {
+                if (!isCloud) return Promise.resolve();
+                return supabase.from('contacts').del(id);
+            }
+        },
+        
+        deals: {
+            create: function(data) {
+                if (!isCloud) return Promise.resolve(data);
+                return supabase.from('deals').insert(data).then(function(r) { return r && r[0]; });
+            },
+            update: function(id, data) {
+                if (!isCloud) return Promise.resolve(Object.assign({ id: id }, data));
+                return supabase.from('deals').update(id, data).then(function(r) { return r && r[0]; });
+            },
+            del: function(id) {
+                if (!isCloud) return Promise.resolve();
+                return supabase.from('deals').del(id);
+            }
+        },
+        
+        activities: {
+            create: function(data) {
+                if (!isCloud) return Promise.resolve(data);
+                return supabase.from('activities').insert(data).then(function(r) { return r && r[0]; });
+            },
+            update: function(id, data) {
+                if (!isCloud) return Promise.resolve(Object.assign({ id: id }, data));
+                return supabase.from('activities').update(id, data).then(function(r) { return r && r[0]; });
+            },
+            del: function(id) {
+                if (!isCloud) return Promise.resolve();
+                return supabase.from('activities').del(id);
+            }
+        }
+    };
+}
+
+// ============================================================================
+// CONTEXT & REDUCER
+// ============================================================================
+var CRMContext = createContext(null);
+
+function crmReducer(state, action) {
+    var newCompanies, newContacts, newDeals, newActivities, contactIds;
+    
+    switch (action.type) {
+        case 'SET_LOADING':
+            return Object.assign({}, state, { loading: action.payload });
+            
+        case 'LOAD_ALL':
+            return Object.assign({}, state, action.payload, { loading: false, lastSync: new Date().toISOString() });
+            
+        case 'ADD_COMPANY':
+            newCompanies = Object.assign({}, state.companies);
+            newCompanies[action.payload.id] = action.payload;
+            return Object.assign({}, state, { companies: newCompanies });
+            
+        case 'UPDATE_COMPANY':
+            newCompanies = Object.assign({}, state.companies);
+            newCompanies[action.payload.id] = Object.assign({}, state.companies[action.payload.id], action.payload);
+            return Object.assign({}, state, { companies: newCompanies });
+            
+        case 'DELETE_COMPANY':
+            newCompanies = Object.assign({}, state.companies);
+            delete newCompanies[action.payload];
+            contactIds = Object.values(state.contacts).filter(function(c) { return c.company_id === action.payload; }).map(function(c) { return c.id; });
+            newContacts = {};
+            Object.keys(state.contacts).forEach(function(id) {
+                if (contactIds.indexOf(id) === -1) newContacts[id] = state.contacts[id];
+            });
+            newDeals = {};
+            Object.keys(state.deals).forEach(function(id) {
+                if (contactIds.indexOf(state.deals[id].contact_id) === -1) newDeals[id] = state.deals[id];
+            });
+            newActivities = {};
+            Object.keys(state.activities).forEach(function(id) {
+                if (contactIds.indexOf(state.activities[id].contact_id) === -1) newActivities[id] = state.activities[id];
+            });
+            return Object.assign({}, state, { companies: newCompanies, contacts: newContacts, deals: newDeals, activities: newActivities });
+            
+        case 'ADD_CONTACT':
+            newContacts = Object.assign({}, state.contacts);
+            newContacts[action.payload.id] = action.payload;
+            return Object.assign({}, state, { contacts: newContacts });
+            
+        case 'UPDATE_CONTACT':
+            newContacts = Object.assign({}, state.contacts);
+            newContacts[action.payload.id] = Object.assign({}, state.contacts[action.payload.id], action.payload);
+            return Object.assign({}, state, { contacts: newContacts });
+            
+        case 'DELETE_CONTACT':
+            newContacts = Object.assign({}, state.contacts);
+            delete newContacts[action.payload];
+            newDeals = {};
+            Object.keys(state.deals).forEach(function(id) {
+                if (state.deals[id].contact_id !== action.payload) newDeals[id] = state.deals[id];
+            });
+            newActivities = {};
+            Object.keys(state.activities).forEach(function(id) {
+                if (state.activities[id].contact_id !== action.payload) newActivities[id] = state.activities[id];
+            });
+            return Object.assign({}, state, { contacts: newContacts, deals: newDeals, activities: newActivities });
+            
+        case 'ADD_DEAL':
+            newDeals = Object.assign({}, state.deals);
+            newDeals[action.payload.id] = action.payload;
+            return Object.assign({}, state, { deals: newDeals });
+            
+        case 'UPDATE_DEAL':
+            newDeals = Object.assign({}, state.deals);
+            newDeals[action.payload.id] = Object.assign({}, state.deals[action.payload.id], action.payload, { updated_at: new Date().toISOString() });
+            return Object.assign({}, state, { deals: newDeals });
+            
+        case 'DELETE_DEAL':
+            newDeals = Object.assign({}, state.deals);
+            delete newDeals[action.payload];
+            return Object.assign({}, state, { deals: newDeals });
+            
+        case 'ADD_ACTIVITY':
+            newActivities = Object.assign({}, state.activities);
+            newActivities[action.payload.id] = action.payload;
+            return Object.assign({}, state, { activities: newActivities });
+            
+        case 'UPDATE_ACTIVITY':
+            newActivities = Object.assign({}, state.activities);
+            newActivities[action.payload.id] = Object.assign({}, state.activities[action.payload.id], action.payload);
+            return Object.assign({}, state, { activities: newActivities });
+            
+        case 'DELETE_ACTIVITY':
+            newActivities = Object.assign({}, state.activities);
+            delete newActivities[action.payload];
+            return Object.assign({}, state, { activities: newActivities });
+            
+        default:
+            return state;
+    }
+}
+
+// ============================================================================
+// CRM PROVIDER
+// ============================================================================
+function CRMProvider(props) {
+    var supabase = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    var dataLayer = useMemo(function() { return createDataLayer(supabase); }, []);
+    
+    var initialState = {
+        companies: {},
+        contacts: {},
+        deals: {},
+        activities: {},
+        loading: true,
+        lastSync: null
+    };
+    
+    var result = useReducer(crmReducer, initialState);
+    var state = result[0];
+    var dispatch = result[1];
+    
+    useEffect(function() {
+        dataLayer.loadAll()
+            .then(function(data) {
+                dispatch({ type: 'LOAD_ALL', payload: data });
+            })
+            .catch(function(e) {
+                console.error('Load error:', e);
+                createDataLayer(null).loadAll().then(function(data) {
+                    dispatch({ type: 'LOAD_ALL', payload: data });
+                });
+            });
+    }, []);
+    
+    useEffect(function() {
+        if (!state.loading) {
+            dataLayer.saveLocal(state);
+        }
+    }, [state.companies, state.contacts, state.deals, state.activities]);
+    
+    var sync = useCallback(function() {
+        dispatch({ type: 'SET_LOADING', payload: true });
+        dataLayer.loadAll()
+            .then(function(data) {
+                dispatch({ type: 'LOAD_ALL', payload: data });
+            })
+            .catch(function(e) {
+                console.error('Sync error:', e);
+                dispatch({ type: 'SET_LOADING', payload: false });
+            });
+    }, []);
+    
+    var actions = {
+        sync: sync,
+        isCloud: dataLayer.isCloud,
+        
+        addCompany: function(data) {
+            var company = Object.assign({ id: generateId(), created_at: new Date().toISOString() }, data);
+            dispatch({ type: 'ADD_COMPANY', payload: company });
+            dataLayer.companies.create(company).catch(function(e) { console.error(e); });
+            return company;
+        },
+        
+        updateCompany: function(id, data) {
+            dispatch({ type: 'UPDATE_COMPANY', payload: Object.assign({ id: id }, data) });
+            dataLayer.companies.update(id, data).catch(function(e) { console.error(e); });
+        },
+        
+        deleteCompany: function(id) {
+            dispatch({ type: 'DELETE_COMPANY', payload: id });
+            dataLayer.companies.del(id).catch(function(e) { console.error(e); });
+        },
+        
+        addContact: function(data) {
+            var contact = Object.assign({ id: generateId(), created_at: new Date().toISOString() }, data);
+            dispatch({ type: 'ADD_CONTACT', payload: contact });
+            dataLayer.contacts.create(contact).catch(function(e) { console.error(e); });
+            return contact;
+        },
+        
+        updateContact: function(id, data) {
+            dispatch({ type: 'UPDATE_CONTACT', payload: Object.assign({ id: id }, data) });
+            dataLayer.contacts.update(id, data).catch(function(e) { console.error(e); });
+        },
+        
+        deleteContact: function(id) {
+            dispatch({ type: 'DELETE_CONTACT', payload: id });
+            dataLayer.contacts.del(id).catch(function(e) { console.error(e); });
+        },
+        
+        addDeal: function(data) {
+            var deal = Object.assign({ id: generateId(), stage: 'lead', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, data);
+            dispatch({ type: 'ADD_DEAL', payload: deal });
+            dataLayer.deals.create(deal).catch(function(e) { console.error(e); });
+            return deal;
+        },
+        
+        updateDeal: function(id, data) {
+            dispatch({ type: 'UPDATE_DEAL', payload: Object.assign({ id: id }, data) });
+            dataLayer.deals.update(id, Object.assign({}, data, { updated_at: new Date().toISOString() })).catch(function(e) { console.error(e); });
+        },
+        
+        deleteDeal: function(id) {
+            dispatch({ type: 'DELETE_DEAL', payload: id });
+            dataLayer.deals.del(id).catch(function(e) { console.error(e); });
+        },
+        
+        addActivity: function(data) {
+            var activity = Object.assign({ id: generateId(), completed: false, date: new Date().toISOString() }, data);
+            dispatch({ type: 'ADD_ACTIVITY', payload: activity });
+            dataLayer.activities.create(activity).catch(function(e) { console.error(e); });
+            return activity;
+        },
+        
+        updateActivity: function(id, data) {
+            dispatch({ type: 'UPDATE_ACTIVITY', payload: Object.assign({ id: id }, data) });
+            dataLayer.activities.update(id, data).catch(function(e) { console.error(e); });
+        },
+        
+        deleteActivity: function(id) {
+            dispatch({ type: 'DELETE_ACTIVITY', payload: id });
+            dataLayer.activities.del(id).catch(function(e) { console.error(e); });
+        },
+        
+        exportData: function() {
+            var data = {
+                companies: Object.values(state.companies),
+                contacts: Object.values(state.contacts),
+                deals: Object.values(state.deals),
+                activities: Object.values(state.activities),
+                exported_at: new Date().toISOString()
+            };
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'cabinet-crm-backup-' + new Date().toISOString().split('T')[0] + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    };
+    
+    return html`<${CRMContext.Provider} value=${{ state: state, actions: actions }}>${props.children}<//>`;
+}
+
+function useCRM() {
+    return useContext(CRMContext);
+}
+
+// ============================================================================
+// UI COMPONENTS
+// ============================================================================
+function Modal(props) {
+    if (!props.isOpen) return null;
     return html`
-        <div class="min-h-screen bg-gray-100 p-8">
-            <div class="bg-white rounded-xl p-6 max-w-md mx-auto shadow">
-                <h1 class="text-2xl font-bold text-gray-900 mb-4">Cabinet CRM</h1>
-                <p class="text-gray-600 mb-4">If you can see this, the app works!</p>
-                <button 
-                    class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700"
-                    onClick=${() => setCount(count + 1)}
-                >
-                    Clicked ${count} times
-                </button>
+        <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick=${props.onClose}>
+            <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick=${function(e) { e.stopPropagation(); }}>
+                <div class="flex items-center justify-between p-4 border-b">
+                    <h2 class="text-lg font-semibold text-gray-900">${props.title}</h2>
+                    <button onClick=${props.onClose} class="p-1 hover:bg-gray-100 rounded-lg">
+                        <${Icons.X} className="w-5 h-5 text-gray-500"/>
+                    </button>
+                </div>
+                <div class="p-4">${props.children}</div>
             </div>
         </div>
     `;
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+function Button(props) {
+    var variant = props.variant || 'primary';
+    var size = props.size || 'md';
+    var variants = {
+        primary: 'bg-indigo-600 text-white hover:bg-indigo-700',
+        secondary: 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50',
+        danger: 'bg-red-600 text-white hover:bg-red-700'
+    };
+    var sizes = {
+        sm: 'px-3 py-1.5 text-sm gap-1.5',
+        md: 'px-4 py-2 text-sm gap-2'
+    };
+    var className = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors ' + variants[variant] + ' ' + sizes[size] + ' ' + (props.className || '');
+    return html`<button class=${className} onClick=${props.onClick} type=${props.type || 'button'}>${props.children}</button>`;
+}
+
+function Input(props) {
+    return html`
+        <div class=${props.className || ''}>
+            ${props.label && html`<label class="block text-sm font-medium text-gray-700 mb-1">${props.label}</label>`}
+            <input 
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                type=${props.type || 'text'}
+                value=${props.value}
+                onChange=${props.onChange}
+                placeholder=${props.placeholder}
+                required=${props.required}
+            />
+        </div>
+    `;
+}
+
+function Select(props) {
+    return html`
+        <div class=${props.className || ''}>
+            ${props.label && html`<label class="block text-sm font-medium text-gray-700 mb-1">${props.label}</label>`}
+            <select 
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                value=${props.value}
+                onChange=${props.onChange}
+            >
+                ${props.options.map(function(opt) {
+                    return html`<option key=${opt.value} value=${opt.value}>${opt.label}</option>`;
+                })}
+            </select>
+        </div>
+    `;
+}
+
+function TextArea(props) {
+    return html`
+        <div class=${props.className || ''}>
+            ${props.label && html`<label class="block text-sm font-medium text-gray-700 mb-1">${props.label}</label>`}
+            <textarea 
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"
+                rows="3"
+                value=${props.value}
+                onChange=${props.onChange}
+                placeholder=${props.placeholder}
+            />
+        </div>
+    `;
+}
+
+function EmptyState(props) {
+    var IconComponent = props.icon;
+    return html`
+        <div class="text-center py-12">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
+                <${IconComponent} className="w-8 h-8 text-gray-400"/>
+            </div>
+            <h3 class="text-lg font-medium text-gray-900 mb-1">${props.title}</h3>
+            <p class="text-gray-500 mb-4">${props.description}</p>
+            ${props.action}
+        </div>
+    `;
+}
+
+function SyncStatus() {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    
+    return html`
+        <div class="flex items-center gap-2">
+            ${actions.isCloud 
+                ? html`<div class="flex items-center gap-2 text-green-600"><${Icons.Cloud} className="w-4 h-4"/><span class="text-xs">Cloud</span></div>`
+                : html`<div class="flex items-center gap-2 text-amber-600"><${Icons.CloudOff} className="w-4 h-4"/><span class="text-xs">Local</span></div>`
+            }
+            <button onClick=${actions.sync} class="p-1.5 hover:bg-gray-100 rounded-lg" title="Refresh">
+                <${Icons.Refresh} className=${"w-4 h-4 text-gray-500 " + (state.loading ? "spin" : "")}/>
+            </button>
+        </div>
+    `;
+}
+
+// ============================================================================
+// DASHBOARD
+// ============================================================================
+function Dashboard(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    
+    var companies = Object.values(state.companies);
+    var contacts = Object.values(state.contacts);
+    var deals = Object.values(state.deals);
+    var activities = Object.values(state.activities);
+    
+    var activeDeals = deals.filter(function(d) { return d.stage !== 'won' && d.stage !== 'lost'; });
+    var pipelineValue = activeDeals.reduce(function(sum, d) { return sum + (parseFloat(d.value) || 0); }, 0);
+    var pendingFollowups = activities.filter(function(a) { return a.type === 'followup' && !a.completed; });
+    
+    var upcomingFollowups = pendingFollowups
+        .sort(function(a, b) { return new Date(a.date) - new Date(b.date); })
+        .slice(0, 5);
+    
+    return html`
+        <div class="space-y-6">
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="bg-white rounded-xl p-5 border border-gray-200 cursor-pointer hover:border-indigo-300" onClick=${function() { props.onNavigate('companies'); }}>
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-blue-100 rounded-lg"><${Icons.Building} className="w-5 h-5 text-blue-600"/></div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${companies.length}</p>
+                            <p class="text-sm text-gray-500">Companies</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-5 border border-gray-200 cursor-pointer hover:border-indigo-300" onClick=${function() { props.onNavigate('contacts'); }}>
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-emerald-100 rounded-lg"><${Icons.Users} className="w-5 h-5 text-emerald-600"/></div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${contacts.length}</p>
+                            <p class="text-sm text-gray-500">Contacts</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-5 border border-gray-200 cursor-pointer hover:border-indigo-300" onClick=${function() { props.onNavigate('pipeline'); }}>
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-amber-100 rounded-lg"><${Icons.BarChart} className="w-5 h-5 text-amber-600"/></div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${activeDeals.length}</p>
+                            <p class="text-sm text-gray-500">Active Deals</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-5 border border-gray-200">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-indigo-100 rounded-lg"><${Icons.Dollar} className="w-5 h-5 text-indigo-600"/></div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">$${pipelineValue.toLocaleString()}</p>
+                            <p class="text-sm text-gray-500">Pipeline Value</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl p-5 border border-gray-200">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-orange-100 rounded-lg"><${Icons.Alert} className="w-5 h-5 text-orange-600"/></div>
+                        <div>
+                            <p class="text-2xl font-bold text-gray-900">${pendingFollowups.length}</p>
+                            <p class="text-sm text-gray-500">Follow-ups</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="font-semibold text-gray-900 mb-4">Upcoming Follow-ups</h3>
+                ${upcomingFollowups.length === 0 
+                    ? html`<p class="text-gray-500 text-sm">No pending follow-ups</p>`
+                    : html`
+                        <div class="space-y-3">
+                            ${upcomingFollowups.map(function(activity) {
+                                var contact = state.contacts[activity.contact_id];
+                                var isOverdue = new Date(activity.date) < new Date();
+                                return html`
+                                    <div key=${activity.id} class=${"flex items-start gap-3 p-2 rounded-lg " + (isOverdue ? "bg-red-50" : "")}>
+                                        <div class=${"p-1.5 rounded-lg " + (isOverdue ? "bg-red-100" : "bg-gray-100")}>
+                                            <${Icons.Clock} className=${"w-4 h-4 " + (isOverdue ? "text-red-600" : "text-gray-600")}/>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm text-gray-900 truncate">${activity.description}</p>
+                                            <p class=${"text-xs " + (isOverdue ? "text-red-600 font-medium" : "text-gray-500")}>
+                                                ${contact ? contact.name : 'Unknown'} • ${isOverdue ? 'Overdue: ' : ''}${new Date(activity.date).toLocaleDateString()}
+                                            </p>
+                                        </div>
+                                    </div>
+                                `;
+                            })}
+                        </div>
+                    `
+                }
+            </div>
+        </div>
+    `;
+}
+
+// ============================================================================
+// COMPANY FORM
+// ============================================================================
+function CompanyForm(props) {
+    var initial = props.company || { name: '', address: '', phone: '', notes: '' };
+    var formState = useState(initial);
+    var form = formState[0];
+    var setForm = formState[1];
+    
+    function handleSubmit(e) {
+        e.preventDefault();
+        if (form.name.trim()) {
+            props.onSave(form);
+        }
+    }
+    
+    return html`
+        <form onSubmit=${handleSubmit} class="space-y-4">
+            <${Input} 
+                label="Company Name *" 
+                value=${form.name} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { name: e.target.value })); }}
+                placeholder="ABC Builders Inc."
+                required
+            />
+            <${Input} 
+                label="Address" 
+                value=${form.address} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { address: e.target.value })); }}
+                placeholder="123 Main St, Savannah, GA"
+            />
+            <${Input} 
+                label="Phone" 
+                value=${form.phone} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { phone: e.target.value })); }}
+                placeholder="(912) 555-0123"
+            />
+            <${TextArea} 
+                label="Notes" 
+                value=${form.notes} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); }}
+                placeholder="Additional notes..."
+            />
+            <div class="flex justify-end gap-3 pt-2">
+                <${Button} variant="secondary" onClick=${props.onCancel}>Cancel<//>
+                <${Button} type="submit"><${Icons.Save} className="w-4 h-4"/> Save<//>
+            </div>
+        </form>
+    `;
+}
+
+// ============================================================================
+// COMPANIES VIEW
+// ============================================================================
+function CompaniesView(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    
+    var searchState = useState('');
+    var search = searchState[0];
+    var setSearch = searchState[1];
+    
+    var showFormState = useState(false);
+    var showForm = showFormState[0];
+    var setShowForm = showFormState[1];
+    
+    var editingState = useState(null);
+    var editing = editingState[0];
+    var setEditing = editingState[1];
+    
+    var companies = Object.values(state.companies)
+        .filter(function(c) { return c.name.toLowerCase().indexOf(search.toLowerCase()) !== -1; })
+        .sort(function(a, b) { return a.name.localeCompare(b.name); });
+    
+    function handleSave(data) {
+        if (editing) {
+            actions.updateCompany(editing.id, data);
+        } else {
+            actions.addCompany(data);
+        }
+        setShowForm(false);
+        setEditing(null);
+    }
+    
+    function getCompanyStats(companyId) {
+        var companyContacts = Object.values(state.contacts).filter(function(c) { return c.company_id === companyId; });
+        var contactIds = companyContacts.map(function(c) { return c.id; });
+        var companyDeals = Object.values(state.deals).filter(function(d) { return contactIds.indexOf(d.contact_id) !== -1; });
+        var activeDeals = companyDeals.filter(function(d) { return d.stage !== 'won' && d.stage !== 'lost'; });
+        var totalValue = activeDeals.reduce(function(sum, d) { return sum + (parseFloat(d.value) || 0); }, 0);
+        return { contacts: companyContacts.length, activeDeals: activeDeals.length, totalValue: totalValue };
+    }
+    
+    return html`
+        <div class="space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="relative flex-1">
+                    <${Icons.Search} className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"/>
+                    <input 
+                        type="text" 
+                        placeholder="Search companies..." 
+                        value=${search} 
+                        onChange=${function(e) { setSearch(e.target.value); }}
+                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    />
+                </div>
+                <${Button} onClick=${function() { setShowForm(true); }}>
+                    <${Icons.Plus} className="w-4 h-4"/> Add Company
+                <//>
+            </div>
+            
+            ${companies.length === 0 
+                ? html`<${EmptyState} 
+                    icon=${Icons.Building} 
+                    title="No companies yet" 
+                    description="Add your first company to start tracking relationships."
+                    action=${html`<${Button} onClick=${function() { setShowForm(true); }}><${Icons.Plus} className="w-4 h-4"/> Add Company<//>`}
+                  />`
+                : html`
+                    <div class="grid gap-3">
+                        ${companies.map(function(company) {
+                            var stats = getCompanyStats(company.id);
+                            return html`
+                                <div 
+                                    key=${company.id} 
+                                    class="bg-white rounded-xl border border-gray-200 p-4 hover:border-indigo-300 cursor-pointer"
+                                    onClick=${function() { props.onSelectCompany(company); }}
+                                >
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex-1 min-w-0">
+                                            <h3 class="font-semibold text-gray-900">${company.name}</h3>
+                                            ${company.address && html`<p class="text-sm text-gray-500 truncate">${company.address}</p>`}
+                                            <div class="flex items-center gap-4 mt-2 text-sm text-gray-600">
+                                                <span>${stats.contacts} contacts</span>
+                                                <span>${stats.activeDeals} active deals</span>
+                                                ${stats.totalValue > 0 && html`<span class="text-indigo-600 font-medium">$${stats.totalValue.toLocaleString()}</span>`}
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button 
+                                                onClick=${function(e) { e.stopPropagation(); setEditing(company); setShowForm(true); }}
+                                                class="p-2 hover:bg-gray-100 rounded-lg"
+                                            >
+                                                <${Icons.Edit} className="w-4 h-4 text-gray-500"/>
+                                            </button>
+                                            <button 
+                                                onClick=${function(e) { e.stopPropagation(); if (confirm('Delete this company and all associated data?')) actions.deleteCompany(company.id); }}
+                                                class="p-2 hover:bg-red-100 rounded-lg"
+                                            >
+                                                <${Icons.Trash} className="w-4 h-4 text-gray-500 hover:text-red-600"/>
+                                            </button>
+                                            <${Icons.ChevronRight} className="w-5 h-5 text-gray-400"/>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        })}
+                    </div>
+                `
+            }
+            
+            <${Modal} 
+                isOpen=${showForm} 
+                onClose=${function() { setShowForm(false); setEditing(null); }}
+                title=${editing ? 'Edit Company' : 'Add Company'}
+            >
+                <${CompanyForm} 
+                    company=${editing}
+                    onSave=${handleSave}
+                    onCancel=${function() { setShowForm(false); setEditing(null); }}
+                />
+            <//>
+        </div>
+    `;
+}
+
+// ============================================================================
+// CONTACT FORM
+// ============================================================================
+function ContactForm(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    
+    var initial = props.contact || { company_id: props.companyId || '', name: '', email: '', phone: '', role: '', notes: '' };
+    var formState = useState(initial);
+    var form = formState[0];
+    var setForm = formState[1];
+    
+    var companyOptions = [{ value: '', label: 'Select a company...' }].concat(
+        Object.values(state.companies).map(function(c) { return { value: c.id, label: c.name }; })
+    );
+    
+    function handleSubmit(e) {
+        e.preventDefault();
+        if (form.name.trim()) {
+            props.onSave(form);
+        }
+    }
+    
+    return html`
+        <form onSubmit=${handleSubmit} class="space-y-4">
+            <${Select} 
+                label="Company" 
+                value=${form.company_id} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { company_id: e.target.value })); }}
+                options=${companyOptions}
+            />
+            <${Input} 
+                label="Name *" 
+                value=${form.name} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { name: e.target.value })); }}
+                placeholder="John Smith"
+                required
+            />
+            <${Input} 
+                label="Role/Title" 
+                value=${form.role} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { role: e.target.value })); }}
+                placeholder="Project Manager"
+            />
+            <div class="grid grid-cols-2 gap-3">
+                <${Input} 
+                    label="Email" 
+                    type="email"
+                    value=${form.email} 
+                    onChange=${function(e) { setForm(Object.assign({}, form, { email: e.target.value })); }}
+                    placeholder="john@example.com"
+                />
+                <${Input} 
+                    label="Phone" 
+                    value=${form.phone} 
+                    onChange=${function(e) { setForm(Object.assign({}, form, { phone: e.target.value })); }}
+                    placeholder="(912) 555-0123"
+                />
+            </div>
+            <${TextArea} 
+                label="Notes" 
+                value=${form.notes} 
+                onChange=${function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); }}
+                placeholder="Notes about this contact..."
+            />
+            <div class="flex justify-end gap-3 pt-2">
+                <${Button} variant="secondary" onClick=${props.onCancel}>Cancel<//>
+                <${Button} type="submit"><${Icons.Save} className="w-4 h-4"/> Save<//>
+            </div>
+        </form>
+    `;
+}
+
+// ============================================================================
+// CONTACTS VIEW
+// ============================================================================
+function ContactsView(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    
+    var searchState = useState('');
+    var search = searchState[0];
+    var setSearch = searchState[1];
+    
+    var showFormState = useState(false);
+    var showForm = showFormState[0];
+    var setShowForm = showFormState[1];
+    
+    var editingState = useState(null);
+    var editing = editingState[0];
+    var setEditing = editingState[1];
+    
+    var contacts = Object.values(state.contacts);
+    if (props.filterCompanyId) {
+        contacts = contacts.filter(function(c) { return c.company_id === props.filterCompanyId; });
+    }
+    contacts = contacts
+        .filter(function(c) { return c.name.toLowerCase().indexOf(search.toLowerCase()) !== -1; })
+        .sort(function(a, b) { return a.name.localeCompare(b.name); });
+    
+    function handleSave(data) {
+        if (editing) {
+            actions.updateContact(editing.id, data);
+        } else {
+            if (props.filterCompanyId) {
+                data.company_id = props.filterCompanyId;
+            }
+            actions.addContact(data);
+        }
+        setShowForm(false);
+        setEditing(null);
+    }
+    
+    return html`
+        <div class="space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="relative flex-1">
+                    <${Icons.Search} className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"/>
+                    <input 
+                        type="text" 
+                        placeholder="Search contacts..." 
+                        value=${search} 
+                        onChange=${function(e) { setSearch(e.target.value); }}
+                        class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                    />
+                </div>
+                <${Button} onClick=${function() { setShowForm(true); }}>
+                    <${Icons.Plus} className="w-4 h-4"/> Add Contact
+                <//>
+            </div>
+            
+            ${contacts.length === 0 
+                ? html`<${EmptyState} 
+                    icon=${Icons.Users} 
+                    title="No contacts yet" 
+                    description="Add contacts to track your relationships."
+                    action=${html`<${Button} onClick=${function() { setShowForm(true); }}><${Icons.Plus} className="w-4 h-4"/> Add Contact<//>`}
+                  />`
+                : html`
+                    <div class="grid gap-3">
+                        ${contacts.map(function(contact) {
+                            var company = state.companies[contact.company_id];
+                            var dealCount = Object.values(state.deals).filter(function(d) { return d.contact_id === contact.id; }).length;
+                            return html`
+                                <div 
+                                    key=${contact.id} 
+                                    class="bg-white rounded-xl border border-gray-200 p-4 hover:border-indigo-300 cursor-pointer"
+                                    onClick=${function() { props.onSelectContact(contact); }}
+                                >
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex-1 min-w-0">
+                                            <h3 class="font-semibold text-gray-900">${contact.name}</h3>
+                                            <div class="flex items-center gap-2 text-sm text-gray-500">
+                                                ${contact.role && html`<span>${contact.role}</span>`}
+                                                ${contact.role && company && html`<span>•</span>`}
+                                                ${company && html`<span>${company.name}</span>`}
+                                            </div>
+                                            <div class="flex items-center gap-4 mt-2 text-sm">
+                                                ${contact.email && html`
+                                                    <a href=${"mailto:" + contact.email} class="text-indigo-600 hover:underline flex items-center gap-1" onClick=${function(e) { e.stopPropagation(); }}>
+                                                        <${Icons.Mail} className="w-3 h-3"/> ${contact.email}
+                                                    </a>
+                                                `}
+                                                ${contact.phone && html`
+                                                    <a href=${"tel:" + contact.phone} class="text-indigo-600 hover:underline flex items-center gap-1" onClick=${function(e) { e.stopPropagation(); }}>
+                                                        <${Icons.Phone} className="w-3 h-3"/> ${contact.phone}
+                                                    </a>
+                                                `}
+                                                <span class="text-gray-500">${dealCount} deals</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button 
+                                                onClick=${function(e) { e.stopPropagation(); setEditing(contact); setShowForm(true); }}
+                                                class="p-2 hover:bg-gray-100 rounded-lg"
+                                            >
+                                                <${Icons.Edit} className="w-4 h-4 text-gray-500"/>
+                                            </button>
+                                            <button 
+                                                onClick=${function(e) { e.stopPropagation(); if (confirm('Delete this contact?')) actions.deleteContact(contact.id); }}
+                                                class="p-2 hover:bg-red-100 rounded-lg"
+                                            >
+                                                <${Icons.Trash} className="w-4 h-4 text-gray-500 hover:text-red-600"/>
+                                            </button>
+                                            <${Icons.ChevronRight} className="w-5 h-5 text-gray-400"/>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        })}
+                    </div>
+                `
+            }
+            
+            <${Modal} 
+                isOpen=${showForm} 
+                onClose=${function() { setShowForm(false); setEditing(null); }}
+                title=${editing ? 'Edit Contact' : 'Add Contact'}
+            >
+                <${ContactForm} 
+                    contact=${editing}
+                    companyId=${props.filterCompanyId}
+                    onSave=${handleSave}
+                    onCancel=${function() { setShowForm(false); setEditing(null); }}
+                />
+            <//>
+        </div>
+    `;
+}
+
+// ============================================================================
+// CONTACT DETAIL
+// ============================================================================
+function ContactDetail(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    var contact = props.contact;
+    
+    var showDealFormState = useState(false);
+    var showDealForm = showDealFormState[0];
+    var setShowDealForm = showDealFormState[1];
+    
+    var showActivityFormState = useState(false);
+    var showActivityForm = showActivityFormState[0];
+    var setShowActivityForm = showActivityFormState[1];
+    
+    var editingDealState = useState(null);
+    var editingDeal = editingDealState[0];
+    var setEditingDeal = editingDealState[1];
+    
+    var company = state.companies[contact.company_id];
+    var deals = Object.values(state.deals)
+        .filter(function(d) { return d.contact_id === contact.id; })
+        .sort(function(a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+    var activities = Object.values(state.activities)
+        .filter(function(a) { return a.contact_id === contact.id; })
+        .sort(function(a, b) { return new Date(b.date) - new Date(a.date); });
+    
+    function DealForm(dealProps) {
+        var initial = dealProps.deal || { title: '', value: '', stage: 'lead', notes: '' };
+        var formState = useState(initial);
+        var form = formState[0];
+        var setForm = formState[1];
+        
+        return html`
+            <form onSubmit=${function(e) { e.preventDefault(); dealProps.onSave(form); }} class="space-y-4">
+                <${Input} label="Deal Title *" value=${form.title} onChange=${function(e) { setForm(Object.assign({}, form, { title: e.target.value })); }} placeholder="Kitchen remodel - 50 units" required/>
+                <${Input} label="Value ($)" type="number" value=${form.value} onChange=${function(e) { setForm(Object.assign({}, form, { value: e.target.value })); }} placeholder="25000"/>
+                <${Select} label="Stage" value=${form.stage} onChange=${function(e) { setForm(Object.assign({}, form, { stage: e.target.value })); }} options=${STAGES.map(function(s) { return { value: s.id, label: s.label }; })}/>
+                <${TextArea} label="Notes" value=${form.notes} onChange=${function(e) { setForm(Object.assign({}, form, { notes: e.target.value })); }} placeholder="Deal details..."/>
+                <div class="flex justify-end gap-3 pt-2">
+                    <${Button} variant="secondary" onClick=${dealProps.onCancel}>Cancel<//>
+                    <${Button} type="submit"><${Icons.Save} className="w-4 h-4"/> Save<//>
+                </div>
+            </form>
+        `;
+    }
+    
+    function ActivityForm(actProps) {
+        var initial = { type: 'note', description: '', date: new Date().toISOString().split('T')[0] };
+        var formState = useState(initial);
+        var form = formState[0];
+        var setForm = formState[1];
+        
+        return html`
+            <form onSubmit=${function(e) { e.preventDefault(); actProps.onSave(form); }} class="space-y-4">
+                <${Select} label="Type" value=${form.type} onChange=${function(e) { setForm(Object.assign({}, form, { type: e.target.value })); }} options=${ACTIVITY_TYPES.map(function(t) { return { value: t.id, label: t.label }; })}/>
+                <${Input} label="Date" type="date" value=${form.date} onChange=${function(e) { setForm(Object.assign({}, form, { date: e.target.value })); }}/>
+                <${TextArea} label="Description *" value=${form.description} onChange=${function(e) { setForm(Object.assign({}, form, { description: e.target.value })); }} placeholder="What happened?" required/>
+                <div class="flex justify-end gap-3 pt-2">
+                    <${Button} variant="secondary" onClick=${actProps.onCancel}>Cancel<//>
+                    <${Button} type="submit"><${Icons.Save} className="w-4 h-4"/> Save<//>
+                </div>
+            </form>
+        `;
+    }
+    
+    function handleSaveDeal(data) {
+        if (editingDeal) {
+            actions.updateDeal(editingDeal.id, data);
+        } else {
+            actions.addDeal(Object.assign({}, data, { contact_id: contact.id }));
+        }
+        setShowDealForm(false);
+        setEditingDeal(null);
+    }
+    
+    function handleSaveActivity(data) {
+        actions.addActivity(Object.assign({}, data, { contact_id: contact.id }));
+        setShowActivityForm(false);
+    }
+    
+    return html`
+        <div class="space-y-6">
+            <div class="flex items-start gap-4">
+                <button onClick=${props.onBack} class="p-2 hover:bg-gray-100 rounded-lg">
+                    <${Icons.ChevronRight} className="w-5 h-5 text-gray-500 rotate-180"/>
+                </button>
+                <div class="flex-1">
+                    <h2 class="text-2xl font-bold text-gray-900">${contact.name}</h2>
+                    <div class="flex items-center gap-2 text-gray-500">
+                        ${contact.role && html`<span>${contact.role}</span>`}
+                        ${contact.role && company && html`<span>•</span>`}
+                        ${company && html`<span>${company.name}</span>`}
+                    </div>
+                    <div class="flex items-center gap-4 mt-2">
+                        ${contact.email && html`<a href=${"mailto:" + contact.email} class="text-indigo-600 hover:underline flex items-center gap-1"><${Icons.Mail} className="w-4 h-4"/> ${contact.email}</a>`}
+                        ${contact.phone && html`<a href=${"tel:" + contact.phone} class="text-indigo-600 hover:underline flex items-center gap-1"><${Icons.Phone} className="w-4 h-4"/> ${contact.phone}</a>`}
+                    </div>
+                    ${contact.notes && html`<p class="mt-3 text-gray-600 bg-gray-50 rounded-lg p-3">${contact.notes}</p>`}
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold text-gray-900">Deals</h3>
+                    <${Button} size="sm" onClick=${function() { setShowDealForm(true); }}><${Icons.Plus} className="w-4 h-4"/> Add Deal<//>
+                </div>
+                ${deals.length === 0 
+                    ? html`<p class="text-gray-500 text-sm">No deals yet</p>`
+                    : html`
+                        <div class="space-y-3">
+                            ${deals.map(function(deal) {
+                                var stage = STAGES.find(function(s) { return s.id === deal.stage; });
+                                return html`
+                                    <div key=${deal.id} class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                        <div>
+                                            <h4 class="font-medium text-gray-900">${deal.title}</h4>
+                                            <div class="flex items-center gap-3 mt-1">
+                                                <span class=${"px-2 py-0.5 rounded-full text-xs font-medium border " + (stage ? stage.color : '')}>${stage ? stage.label : deal.stage}</span>
+                                                ${deal.value && html`<span class="text-sm text-gray-600">$${parseFloat(deal.value).toLocaleString()}</span>`}
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <button onClick=${function() { setEditingDeal(deal); setShowDealForm(true); }} class="p-1.5 hover:bg-gray-200 rounded-lg">
+                                                <${Icons.Edit} className="w-4 h-4 text-gray-500"/>
+                                            </button>
+                                            <button onClick=${function() { actions.deleteDeal(deal.id); }} class="p-1.5 hover:bg-red-100 rounded-lg">
+                                                <${Icons.Trash} className="w-4 h-4 text-gray-500 hover:text-red-600"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            })}
+                        </div>
+                    `
+                }
+            </div>
+            
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-semibold text-gray-900">Activities</h3>
+                    <${Button} size="sm" onClick=${function() { setShowActivityForm(true); }}><${Icons.Plus} className="w-4 h-4"/> Log Activity<//>
+                </div>
+                ${activities.length === 0 
+                    ? html`<p class="text-gray-500 text-sm">No activities yet</p>`
+                    : html`
+                        <div class="space-y-3">
+                            ${activities.map(function(activity) {
+                                var actType = ACTIVITY_TYPES.find(function(t) { return t.id === activity.type; });
+                                var ActivityIcon = actType ? actType.icon : Icons.Edit;
+                                return html`
+                                    <div key=${activity.id} class="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                                        <div class=${"p-1.5 rounded-lg " + (activity.completed ? "bg-green-100" : "bg-gray-200")}>
+                                            <${ActivityIcon} className=${"w-4 h-4 " + (activity.completed ? "text-green-600" : "text-gray-600")}/>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm text-gray-900">${activity.description}</p>
+                                            <p class="text-xs text-gray-500 mt-1">${actType ? actType.label : activity.type} • ${new Date(activity.date).toLocaleDateString()}</p>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            ${activity.type === 'followup' && !activity.completed && html`
+                                                <button onClick=${function() { actions.updateActivity(activity.id, { completed: true }); }} class="p-1.5 hover:bg-green-100 rounded-lg" title="Mark complete">
+                                                    <${Icons.Check} className="w-4 h-4 text-gray-500 hover:text-green-600"/>
+                                                </button>
+                                            `}
+                                            <button onClick=${function() { actions.deleteActivity(activity.id); }} class="p-1.5 hover:bg-red-100 rounded-lg">
+                                                <${Icons.Trash} className="w-4 h-4 text-gray-500 hover:text-red-600"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            })}
+                        </div>
+                    `
+                }
+            </div>
+            
+            <${Modal} isOpen=${showDealForm} onClose=${function() { setShowDealForm(false); setEditingDeal(null); }} title=${editingDeal ? 'Edit Deal' : 'Add Deal'}>
+                <${DealForm} deal=${editingDeal} onSave=${handleSaveDeal} onCancel=${function() { setShowDealForm(false); setEditingDeal(null); }}/>
+            <//>
+            
+            <${Modal} isOpen=${showActivityForm} onClose=${function() { setShowActivityForm(false); }} title="Log Activity">
+                <${ActivityForm} onSave=${handleSaveActivity} onCancel=${function() { setShowActivityForm(false); }}/>
+            <//>
+        </div>
+    `;
+}
+
+// ============================================================================
+// PIPELINE VIEW
+// ============================================================================
+function PipelineView(props) {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    
+    var dealsByStage = {};
+    STAGES.forEach(function(stage) {
+        dealsByStage[stage.id] = Object.values(state.deals)
+            .filter(function(d) { return d.stage === stage.id; })
+            .sort(function(a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+    });
+    
+    function moveStage(dealId, newStage) {
+        actions.updateDeal(dealId, { stage: newStage });
+    }
+    
+    return html`
+        <div class="space-y-4">
+            <h2 class="text-lg font-semibold text-gray-900">Deal Pipeline</h2>
+            <div class="flex gap-4 overflow-x-auto pb-4">
+                ${STAGES.map(function(stage) {
+                    var deals = dealsByStage[stage.id];
+                    var totalValue = deals.reduce(function(sum, d) { return sum + (parseFloat(d.value) || 0); }, 0);
+                    var stageIndex = STAGES.findIndex(function(s) { return s.id === stage.id; });
+                    
+                    return html`
+                        <div key=${stage.id} class="min-w-[220px] flex-shrink-0">
+                            <div class=${"rounded-t-lg p-3 border-2 " + stage.color}>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-medium text-gray-900">${stage.label}</h3>
+                                    <span class="text-sm text-gray-500">${deals.length}</span>
+                                </div>
+                                ${totalValue > 0 && html`<p class="text-sm text-gray-600 mt-1">$${totalValue.toLocaleString()}</p>`}
+                            </div>
+                            <div class="bg-gray-50 rounded-b-lg p-2 min-h-[300px] space-y-2">
+                                ${deals.map(function(deal) {
+                                    var contact = state.contacts[deal.contact_id];
+                                    var company = contact ? state.companies[contact.company_id] : null;
+                                    
+                                    return html`
+                                        <div key=${deal.id} class="bg-white rounded-lg border border-gray-200 p-3 shadow-sm hover:shadow-md cursor-pointer" onClick=${function() { if (contact) props.onSelectContact(contact); }}>
+                                            <h4 class="font-medium text-gray-900 text-sm">${deal.title}</h4>
+                                            ${contact && html`<p class="text-xs text-gray-500 mt-1">${contact.name}${company ? ' • ' + company.name : ''}</p>`}
+                                            ${deal.value && html`<p class="text-sm font-medium text-indigo-600 mt-2">$${parseFloat(deal.value).toLocaleString()}</p>`}
+                                            <div class="flex items-center justify-between mt-3 pt-2 border-t border-gray-100">
+                                                <button 
+                                                    onClick=${function(e) { e.stopPropagation(); if (stageIndex > 0) moveStage(deal.id, STAGES[stageIndex - 1].id); }}
+                                                    disabled=${stageIndex === 0}
+                                                    class="text-xs text-gray-500 hover:text-indigo-600 disabled:opacity-30"
+                                                >← Back</button>
+                                                <button 
+                                                    onClick=${function(e) { e.stopPropagation(); if (stageIndex < STAGES.length - 1) moveStage(deal.id, STAGES[stageIndex + 1].id); }}
+                                                    disabled=${stageIndex === STAGES.length - 1}
+                                                    class="text-xs text-gray-500 hover:text-indigo-600 disabled:opacity-30"
+                                                >Next →</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                })}
+                            </div>
+                        </div>
+                    `;
+                })}
+            </div>
+        </div>
+    `;
+}
+
+// ============================================================================
+// SETTINGS VIEW
+// ============================================================================
+function SettingsView() {
+    var ctx = useCRM();
+    var state = ctx.state;
+    var actions = ctx.actions;
+    
+    return html`
+        <div class="space-y-6 max-w-2xl">
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                    ${actions.isCloud 
+                        ? html`<${Icons.Cloud} className="w-5 h-5 text-green-600"/>`
+                        : html`<${Icons.CloudOff} className="w-5 h-5 text-amber-600"/>`
+                    }
+                    Connection Status
+                </h3>
+                ${actions.isCloud 
+                    ? html`
+                        <div class="text-sm text-gray-600">
+                            <p class="text-green-600 font-medium mb-2">✓ Connected to cloud database</p>
+                            <p>Your data syncs automatically across devices.</p>
+                            <p class="mt-2 text-gray-500">Last sync: ${state.lastSync ? new Date(state.lastSync).toLocaleString() : 'Never'}</p>
+                        </div>
+                    `
+                    : html`
+                        <div class="text-sm text-gray-600">
+                            <p class="text-amber-600 font-medium mb-2">⚠ Running in local mode</p>
+                            <p>Data is stored only in this browser. To enable cloud sync, configure Supabase credentials in the code.</p>
+                        </div>
+                    `
+                }
+            </div>
+            
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="font-semibold text-gray-900 mb-4">Data Management</h3>
+                <${Button} variant="secondary" onClick=${actions.exportData}>
+                    <${Icons.Download} className="w-4 h-4"/> Export Backup
+                <//>
+            </div>
+            
+            <div class="bg-white rounded-xl border border-gray-200 p-5">
+                <h3 class="font-semibold text-gray-900 mb-2">Data Summary</h3>
+                <div class="text-sm text-gray-600 space-y-1">
+                    <p>Companies: ${Object.keys(state.companies).length}</p>
+                    <p>Contacts: ${Object.keys(state.contacts).length}</p>
+                    <p>Deals: ${Object.keys(state.deals).length}</p>
+                    <p>Activities: ${Object.keys(state.activities).length}</p>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// ============================================================================
+// MAIN APP
+// ============================================================================
+function App() {
+    var viewState = useState('dashboard');
+    var view = viewState[0];
+    var setView = viewState[1];
+    
+    var selectedCompanyState = useState(null);
+    var selectedCompany = selectedCompanyState[0];
+    var setSelectedCompany = selectedCompanyState[1];
+    
+    var selectedContactState = useState(null);
+    var selectedContact = selectedContactState[0];
+    var setSelectedContact = selectedContactState[1];
+    
+    function handleNavigate(newView) {
+        setView(newView);
+        setSelectedCompany(null);
+        setSelectedContact(null);
+    }
+    
+    var navItems = [
+        { id: 'dashboard', label: 'Dashboard', icon: Icons.BarChart },
+        { id: 'companies', label: 'Companies', icon: Icons.Building },
+        { id: 'contacts', label: 'Contacts', icon: Icons.Users },
+        { id: 'pipeline', label: 'Pipeline', icon: Icons.Dollar },
+        { id: 'settings', label: 'Settings', icon: Icons.Settings }
+    ];
+    
+    function renderContent() {
+        if (selectedContact) {
+            return html`<${ContactDetail} contact=${selectedContact} onBack=${function() { setSelectedContact(null); }}/>`;
+        }
+        
+        if (selectedCompany && view === 'companies') {
+            return html`
+                <div class="space-y-4">
+                    <div class="flex items-center gap-3">
+                        <button onClick=${function() { setSelectedCompany(null); }} class="p-2 hover:bg-gray-100 rounded-lg">
+                            <${Icons.ChevronRight} className="w-5 h-5 text-gray-500 rotate-180"/>
+                        </button>
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-900">${selectedCompany.name}</h2>
+                            <p class="text-gray-500">${selectedCompany.address}</p>
+                        </div>
+                    </div>
+                    <${ContactsView} filterCompanyId=${selectedCompany.id} onSelectContact=${setSelectedContact}/>
+                </div>
+            `;
+        }
+        
+        switch (view) {
+            case 'dashboard': return html`<${Dashboard} onNavigate=${handleNavigate}/>`;
+            case 'companies': return html`<${CompaniesView} onSelectCompany=${setSelectedCompany}/>`;
+            case 'contacts': return html`<${ContactsView} onSelectContact=${setSelectedContact}/>`;
+            case 'pipeline': return html`<${PipelineView} onSelectContact=${setSelectedContact}/>`;
+            case 'settings': return html`<${SettingsView}/>`;
+            default: return html`<${Dashboard} onNavigate=${handleNavigate}/>`;
+        }
+    }
+    
+    return html`
+        <${CRMProvider}>
+            <div class="min-h-screen bg-gray-50">
+                <header class="bg-white border-b border-gray-200 sticky top-0 z-40">
+                    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2 bg-indigo-100 rounded-lg">
+                                <${Icons.Building} className="w-6 h-6 text-indigo-600"/>
+                            </div>
+                            <div>
+                                <h1 class="font-bold text-gray-900">Cabinet CRM</h1>
+                                <p class="text-xs text-gray-500">Wholesale Management</p>
+                            </div>
+                        </div>
+                        <${SyncStatus}/>
+                    </div>
+                </header>
+                
+                <div class="max-w-7xl mx-auto px-4 py-6 flex gap-6">
+                    <nav class="w-48 flex-shrink-0">
+                        <div class="bg-white rounded-xl border border-gray-200 p-2">
+                            ${navItems.map(function(item) {
+                                var NavIcon = item.icon;
+                                var isActive = view === item.id;
+                                return html`
+                                    <button 
+                                        key=${item.id}
+                                        onClick=${function() { handleNavigate(item.id); }}
+                                        class=${"w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors " + (isActive ? "bg-indigo-50 text-indigo-700" : "text-gray-600 hover:bg-gray-50")}
+                                    >
+                                        <${NavIcon} className="w-5 h-5"/>
+                                        <span class="font-medium">${item.label}</span>
+                                    </button>
+                                `;
+                            })}
+                        </div>
+                    </nav>
+                    
+                    <main class="flex-1 min-w-0">
+                        ${renderContent()}
+                    </main>
+                </div>
+            </div>
+        <//>
+    `;
+}
+
+// Mount the app
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
 </script>
 </body>
 </html>
